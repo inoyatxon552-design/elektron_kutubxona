@@ -1,0 +1,290 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+<meta charset="UTF-8">
+<title>Kutubxona tizimi</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+body {
+  margin:0;
+  font-family:Segoe UI,Arial;
+  background:url("https://images.unsplash.com/photo-1524995997946-a1c2e315a42f") 
+             center/cover fixed no-repeat;
+  min-height:100vh;
+}
+.hidden{display:none}
+/* Yarim shaffof fon panel uchun */
+.overlay {
+  background: rgba(255,255,255,0.1);
+  min-height:100vh;
+  padding:30px;
+}
+.panel {
+  max-width:1200px;
+  margin:auto;
+  background:#fff;
+  border-radius:14px;
+  box-shadow:0 15px 40px rgba(0,0,0,.4);
+  padding:25px;
+}
+h2,h3{color:#2563eb}
+.row{display:flex;gap:15px;flex-wrap:wrap}
+.col{flex:1;min-width:260px}
+input,select,button{
+  width:100%;
+  padding:8px;
+  margin:6px 0;
+  border-radius:8px;
+  border:1px solid #bbb;
+}
+button{border:none;font-weight:bold;cursor:pointer}
+#loginBtn{background:#2563eb;color:#fff}
+#logoutBtn{background:#dc2626;color:#fff}
+#addBtn{background:#16a34a;color:#fff}
+#downloadExcel{background:#f59e0b;color:#fff}
+#addNewBookBtn{background:#0ea5e9;color:#fff}
+#addStudentBtn{background:#db2777;color:#fff}
+#addEmployeeBtn{background:#0d9488;color:#fff}
+select{background:#2563eb;color:#fff;border:none}
+select option{color:#000}
+.person{padding:6px;border:1px solid #ccc;margin:4px;cursor:pointer}
+.person:hover{background:#eef2ff}
+.book-card{display:flex;gap:10px;border:1px solid #ccc;padding:6px;margin:6px;cursor:pointer}
+.book-card img{width:50px;height:70px}
+.book-card.active{border:2px solid #2563eb;background:#eef2ff}
+table{width:100%;border-collapse:collapse;margin-top:15px;background:#fff}
+th,td{border:1px solid #ccc;padding:6px;text-align:center}
+th{background:#2563eb;color:#fff}
+</style>
+</head>
+<body>
+<div class="overlay">
+
+<!-- LOGIN -->
+<div class="panel" id="loginBox">
+<h2>Kutubxona — Kirish</h2>
+<input id="loginInput" placeholder="Login">
+<input id="passInput" type="password" placeholder="Parol">
+<button id="loginBtn">Kirish</button>
+
+</div>
+
+<!-- APP -->
+<div class="panel hidden" id="appBox">
+<h2>Kutubxona boshqaruvi</h2>
+<b>Foydalanuvchi: <span id="who"></span></b>
+<button id="logoutBtn" style="float:right;width:auto">Chiqish</button>
+<hr>
+
+<div class="row">
+<div class="col">
+<label>Kim</label>
+<select id="personType">
+<option value="student">O‘quvchi</option>
+<option value="employee">Xodim</option>
+</select>
+
+<label>Sinf / Bo‘lim</label>
+<select id="groupSelect"></select>
+
+<label>Ro‘yxat</label>
+<div id="personList"></div>
+</div>
+
+<div class="col">
+<label>Adabiyot turi</label>
+<select id="categorySelect"></select>
+<label>Kitoblar</label>
+<div id="bookList"></div>
+</div>
+
+<div class="col">
+<label>Tanlangan</label>
+<input id="selectedPerson" readonly>
+<label>Olish sanasi</label>
+<input type="date" id="borrowDate">
+<label>Qaytarish sanasi</label>
+<input type="date" id="returnDate">
+<button id="addBtn">Kitob berish</button>
+<button id="downloadExcel">Excel yuklab olish</button>
+</div>
+</div>
+
+<hr>
+<h3>Yangi kitob qo‘shish</h3>
+<input id="newCategory" placeholder="Kitob turi">
+<input id="newBookName" placeholder="Kitob nomi">
+<input type="file" id="newBookImg">
+<button id="addNewBookBtn">Kitob qo‘shish</button>
+
+<hr>
+<h3>Yangi o‘quvchi qo‘shish</h3>
+<select id="newStudentClass"></select>
+<input id="newStudentName" placeholder="Ism Familiya">
+<button id="addStudentBtn">O‘quvchi qo‘shish</button>
+
+<hr>
+<h3>Yangi xodim qo‘shish</h3>
+<select id="newEmpDept"></select>
+<input id="newEmpName" placeholder="Xodim F.I.Sh">
+<button id="addEmployeeBtn">Xodim qo‘shish</button>
+
+<table>
+<thead>
+<tr>
+<th>Ism</th><th>Turi</th><th>Kitob</th>
+<th>Adabiyot</th><th>Olish</th><th>Qaytarish</th><th>Status</th>
+</tr>
+</thead>
+<tbody id="tableBody"></tbody>
+</table>
+
+</div>
+</div>
+
+<script>
+document.addEventListener("DOMContentLoaded",()=>{
+
+const $=id=>document.getElementById(id);
+
+// LOGIN
+loginBtn.onclick=()=>{
+ if(loginInput.value==="maktab"&&passInput.value==="maktab"){
+  loginBox.classList.add("hidden");
+  appBox.classList.remove("hidden");
+  who.textContent="librarian";
+ } else alert("Login yoki parol xato");
+};
+logoutBtn.onclick=()=>location.reload();
+
+// STORAGE
+const LS_CLASSES="lib_classes";
+const LS_EMP="lib_employees";
+const LS_BOOKS="lib_books";
+const LS_REC="lib_records";
+
+let classes=JSON.parse(localStorage.getItem(LS_CLASSES))||{
+ "1-sinf":[], "2-sinf":[], "3-sinf":[], "4-sinf":[],
+ "5-sinf":[], "6-sinf":[], "7-sinf":[], "8-sinf":[],
+ "9-sinf":[], "10-sinf":[], "11-sinf":[]
+};
+let employees=JSON.parse(localStorage.getItem(LS_EMP))||{"Kutubxona":[],"Maʼmuriyat":[]};
+let books=JSON.parse(localStorage.getItem(LS_BOOKS))||{"Badiiy":[{n:"Ikki eshik orasi",i:"https://kitobxon.com/img_knigi/s7962.jpg"}]};
+let records=JSON.parse(localStorage.getItem(LS_REC))||[];
+
+let selectedBook=null;
+
+// majburan 1–11 sinf mavjudligini ta’minlash
+for(let i=1;i<=11;i++){
+  let c=i+"-sinf";
+  if(!classes[c]) classes[c]=[];
+}
+
+function saveAll(){
+ localStorage.setItem(LS_CLASSES,JSON.stringify(classes));
+ localStorage.setItem(LS_EMP,JSON.stringify(employees));
+ localStorage.setItem(LS_BOOKS,JSON.stringify(books));
+ localStorage.setItem(LS_REC,JSON.stringify(records));
+}
+
+// INIT
+function init(){
+ categorySelect.innerHTML=Object.keys(books).map(x=>`<option>${x}</option>`).join("");
+ newStudentClass.innerHTML=Object.keys(classes).map(x=>`<option>${x}</option>`).join("");
+ newEmpDept.innerHTML=Object.keys(employees).map(x=>`<option>${x}</option>`).join("");
+ renderPersons(); renderBooks(); renderTable();
+}
+init();
+
+// PERSONS
+function renderPersons(){
+ let src = personType.value==="student"?classes:employees;
+ if(!groupSelect.value){
+  groupSelect.innerHTML=Object.keys(src).map(x=>`<option>${x}</option>`).join("");
+ }
+ personList.innerHTML = (src[groupSelect.value]||[]).map(p=>`<div class="person">${p}</div>`).join("");
+ document.querySelectorAll(".person").forEach(p=>p.onclick=()=>selectedPerson.value=p.textContent);
+}
+personType.onchange=()=>{groupSelect.innerHTML="";renderPersons();}
+groupSelect.onchange=renderPersons;
+
+// BOOKS
+function renderBooks(){
+ let cat=categorySelect.value;
+ bookList.innerHTML=books[cat].map((b,i)=>`
+ <div class="book-card" data-i="${i}">
+ <img src="${b.i}"><b>${b.n}</b></div>`).join("");
+ document.querySelectorAll(".book-card").forEach(c=>{
+  c.onclick=()=>{
+   document.querySelectorAll(".book-card").forEach(x=>x.classList.remove("active"));
+   c.classList.add("active");
+   selectedBook=books[cat][c.dataset.i];
+  };
+ });
+}
+categorySelect.onchange=renderBooks;
+
+// ADD RECORD
+addBtn.onclick=()=>{
+ if(!selectedPerson.value||!selectedBook) return alert("Tanlang");
+ records.push({
+  p:selectedPerson.value,
+  t:personType.value,
+  b:selectedBook.n,
+  c:categorySelect.value,
+  d1:borrowDate.value,
+  d2:returnDate.value,
+  r:false
+ });
+ saveAll(); renderTable();
+};
+
+// TABLE
+function renderTable(){
+ tableBody.innerHTML="";
+ records.forEach((r,i)=>{
+  tableBody.innerHTML+=`
+  <tr>
+  <td>${r.p}</td><td>${r.t}</td><td>${r.b}</td>
+  <td>${r.c}</td><td>${r.d1}</td><td>${r.d2}</td>
+  <td><button onclick="toggle(${i})">${r.r?"Qaytardi":"Qaytarmadi"}</button></td>
+  </tr>`;
+ });
+}
+window.toggle=i=>{records[i].r=!records[i].r;saveAll();renderTable()}
+
+// ADD BOOK
+addNewBookBtn.onclick=()=>{
+ let r=new FileReader();
+ r.onload=e=>{
+  if(!books[newCategory.value]) books[newCategory.value]=[];
+  books[newCategory.value].push({n:newBookName.value,i:e.target.result});
+  saveAll(); init();
+ };
+ r.readAsDataURL(newBookImg.files[0]);
+};
+
+// ADD STUDENT
+addStudentBtn.onclick=()=>{
+ classes[newStudentClass.value].push(newStudentName.value);
+ saveAll(); renderPersons(); newStudentName.value="";
+};
+
+// ADD EMPLOYEE
+addEmployeeBtn.onclick=()=>{
+ employees[newEmpDept.value].push(newEmpName.value);
+ saveAll(); renderPersons(); newEmpName.value="";
+};
+
+// EXCEL
+downloadExcel.onclick=()=>{
+ let html="<table border=1>"+tableBody.innerHTML+"</table>";
+ let a=document.createElement("a");
+ a.href=URL.createObjectURL(new Blob([html],{type:"application/vnd.ms-excel"}));
+ a.download="kutubxona.xls"; a.click();
+};
+
+});
+</script>
+</body>
+</html>
